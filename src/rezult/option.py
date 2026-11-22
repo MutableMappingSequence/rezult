@@ -75,7 +75,7 @@ class Option[T]:
                 return f(value)
             case Nothing():
                 return False
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     def is_none(self) -> bool:
@@ -100,7 +100,7 @@ class Option[T]:
                 return f(value)
             case Nothing():
                 return True
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     # ========
@@ -121,7 +121,7 @@ class Option[T]:
                 return Ok(value)
             case Nothing():
                 return Err(err)
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     def ok_or_else[E](self, op: Callable[[], E]) -> Result[T, E]:
@@ -140,7 +140,7 @@ class Option[T]:
                 return Ok(value)
             case Nothing():
                 return Err(op())
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     # ========
@@ -161,7 +161,7 @@ class Option[T]:
                 return Some(op(value))
             case Nothing():
                 return Nothing()
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     def map_or[U](self, default: U, f: Callable[[T], U]) -> U:
@@ -179,7 +179,7 @@ class Option[T]:
                 return f(value)
             case Nothing():
                 return default
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     def map_or_else[U](self, default: Callable[[], U], f: Callable[[T], U]) -> U:
@@ -198,7 +198,7 @@ class Option[T]:
                 return f(value)
             case Nothing():
                 return default()
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     # ===========
@@ -236,7 +236,7 @@ class Option[T]:
                 return value
             case Nothing():
                 raise UnwrapError("Called unwrap on a Nothing value")
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     def unwrap_or(self, default: T) -> T:
@@ -253,7 +253,7 @@ class Option[T]:
                 return value
             case Nothing():
                 return default
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     def unwrap_or_else(self, op: Callable[[], T]) -> T:
@@ -271,7 +271,7 @@ class Option[T]:
                 return value
             case Nothing():
                 return op()
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     def expect(self, msg: str) -> T:
@@ -291,7 +291,7 @@ class Option[T]:
                 return value
             case Nothing():
                 raise UnwrapError(msg)
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     # =========
@@ -312,7 +312,7 @@ class Option[T]:
                 return self if predicate(value) else Nothing()
             case Nothing():
                 return self
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     # =========
@@ -333,7 +333,7 @@ class Option[T]:
                 return opt
             case Nothing():
                 return Nothing()
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     def and_then_opt[U](self, op: Callable[[T], Option[U]]) -> Option[U]:
@@ -351,7 +351,7 @@ class Option[T]:
                 return op(value)
             case Nothing():
                 return Nothing()
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     def or_opt(self, opt: Option[T]) -> Option[T]:
@@ -368,7 +368,7 @@ class Option[T]:
                 return self
             case Nothing():
                 return opt
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     def or_else_opt(self, op: Callable[[], Option[T]]) -> Option[T]:
@@ -386,7 +386,7 @@ class Option[T]:
                 return self
             case Nothing():
                 return op()
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     def xor(self, opt: Option[T]) -> Option[T]:
@@ -406,7 +406,7 @@ class Option[T]:
                 return some
             case (Some(_), Some(_)) | (Nothing(), Nothing()):
                 return Nothing()
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     def zip[U](self, other: Option[U]) -> Option[tuple[T, U]]:
@@ -424,7 +424,7 @@ class Option[T]:
                 return Some((left, right))
             case (Some(_), Nothing()) | (Nothing(), Some(_)) | (Nothing(), Nothing()):
                 return Nothing()
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     # =============
@@ -452,7 +452,7 @@ class Option[T]:
                 return inner
             case Nothing():
                 return Nothing()
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     @classmethod
@@ -479,7 +479,7 @@ class Option[T]:
                 return Err(value)
             case Nothing():
                 return Ok(Nothing())
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
 

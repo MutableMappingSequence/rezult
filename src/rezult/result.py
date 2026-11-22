@@ -93,7 +93,7 @@ class Result[T, E]:
                 return f(value)
             case Err():
                 return False
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     def is_err(self) -> bool:
@@ -118,7 +118,7 @@ class Result[T, E]:
                 return False
             case Err(value):
                 return f(value)
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     # ========
@@ -138,7 +138,7 @@ class Result[T, E]:
                 return Some(value)
             case Err():
                 return Nothing()
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     def err(self) -> Option[E]:
@@ -154,7 +154,7 @@ class Result[T, E]:
                 return Nothing()
             case Err(value):
                 return Some(value)
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     # ========
@@ -175,7 +175,7 @@ class Result[T, E]:
                 return Ok(op(value))
             case Err(value):
                 return Err(value)
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     def map_or[U](self, default: U, f: Callable[[T], U]) -> U:
@@ -193,7 +193,7 @@ class Result[T, E]:
                 return f(value)
             case Err():
                 return default
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     def map_err[F](self, op: Callable[[E], F]) -> Result[T, F]:
@@ -210,7 +210,7 @@ class Result[T, E]:
                 return Ok(value)
             case Err(value):
                 return Err(op(value))
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     # ===========
@@ -262,7 +262,7 @@ class Result[T, E]:
                 return value
             case Err(value):
                 raise UnwrapError(value)
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     def unwrap_or(self, default: T) -> T:
@@ -279,7 +279,7 @@ class Result[T, E]:
                 return value
             case Err():
                 return default
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     def unwrap_or_else(self, op: Callable[[E], T]) -> T:
@@ -296,7 +296,7 @@ class Result[T, E]:
                 return value
             case Err(value):
                 return op(value)
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     def expect(self, msg: str) -> T:
@@ -316,7 +316,7 @@ class Result[T, E]:
                 return value
             case Err():
                 raise UnwrapError(msg)
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     def unwrap_err(self) -> E:
@@ -334,7 +334,7 @@ class Result[T, E]:
                 raise UnwrapError(value)
             case Err(value):
                 return value
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     def expect_err(self, msg: str) -> E:
@@ -354,7 +354,7 @@ class Result[T, E]:
                 raise UnwrapError(msg)
             case Err(value):
                 return value
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     # =========
@@ -376,7 +376,7 @@ class Result[T, E]:
                 return res
             case Err(value):
                 return Err(value)
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     def and_then_res[U](self, op: Callable[[T], Result[U, E]]) -> Result[U, E]:
@@ -395,7 +395,7 @@ class Result[T, E]:
                 return op(value)
             case Err(value):
                 return Err(value)
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     def or_res[F](self, res: Result[T, F]) -> Result[T, F]:
@@ -412,7 +412,7 @@ class Result[T, E]:
                 return Ok(value)
             case Err():
                 return res
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     def or_else_res[F](self, op: Callable[[E], Result[T, F]]) -> Result[T, F]:
@@ -430,7 +430,7 @@ class Result[T, E]:
                 return Ok(value)
             case Err(value):
                 return op(value)
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     @classmethod
@@ -460,7 +460,7 @@ class Result[T, E]:
                 return Nothing()
             case Err(value):
                 return Some(Err(value))
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
     @classmethod
@@ -482,7 +482,7 @@ class Result[T, E]:
                 return inner
             case Err(value):
                 return Err(value)
-            case _:
+            case _:  # pragma: no cover
                 raise _UNSUPPORTED
 
 
@@ -546,7 +546,7 @@ class Err[E](Result[Any, E]):
         return hash((Err, self.value))
 
 
-def result_eval[T](expr: Callable[..., T], *args, **kwargs) -> Result[T, Exception]:
+def result_eval[**P, T](expr: Callable[P, T], *args: P.args, **kwargs: P.kwargs) -> Result[T, Exception]:
     """Evaluate ``expr`` eagerly, capturing any ``Exception`` as ``Err``.
 
     Args:
