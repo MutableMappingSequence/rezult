@@ -1,7 +1,7 @@
 [project]
 name = "rezult"
-version = "0.2.2"
-description = "Rust-inspired `Result` and `Option` types for Python 3.12+."
+version = "0.4.0"
+description = "Rust-inspired `Result`, `Option`, and `panic` for Python 3.12+."
 readme = "README.md"
 license = "MIT"
 authors = [
@@ -10,7 +10,7 @@ authors = [
 requires-python = ">=3.12"
 dependencies = []
 
-keywords = ["rust", "rs", "exception", "result", "option", "rusty"]
+keywords = ["rust", "rs", "exception", "result", "option", "panic", "rusty"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",

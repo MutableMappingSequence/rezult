@@ -12,6 +12,8 @@ from functools import wraps
 from inspect import iscoroutinefunction
 from typing import TYPE_CHECKING, Any, Final, Protocol, Self, cast, overload
 
+from .panic import panic
+
 
 if TYPE_CHECKING:
     from .option import Option
@@ -549,6 +551,10 @@ class Err[E](Result[Any, E]):
 def result_eval[**P, T](expr: Callable[P, T], *args: P.args, **kwargs: P.kwargs) -> Result[T, Exception]:
     """Evaluate ``expr`` eagerly, capturing any ``Exception`` as ``Err``.
 
+    Only ``Exception`` subclasses are captured. ``BaseException`` such as
+    ``KeyboardInterrupt``, ``SystemExit``, and :class:`rezult.PanicError`
+    propagate, so a fatal signal is never turned into an ordinary ``Err``.
+
     Args:
         expr: Callable to evaluate.
         *args: Positional arguments forwarded to ``expr``.
@@ -571,14 +577,14 @@ def result_eval[**P, T](expr: Callable[P, T], *args: P.args, **kwargs: P.kwargs)
         return Err(e)
 
 
-class _ResultDecorator[E: BaseException](Protocol):
+class _ResultDecorator[E: Exception](Protocol):
     def __call__[**P, R](self, func: Callable[P, R]) -> Callable[P, Result[R, E]]: ...
 
 
-def _catch[E: BaseException](*exceptions: type[E]) -> _ResultDecorator[E]:
+def _catch[E: Exception](*exceptions: type[E]) -> _ResultDecorator[E]:
     def wrapper[**P, R](func: Callable[P, R]) -> Callable[P, Result[R, E]]:
         if iscoroutinefunction(func):
-            raise TypeError("resulty() cannot decorate async functions")
+            panic(TypeError("resulty() cannot decorate async functions"))
 
         @wraps(func)
         def new(*args: P.args, **kwargs: P.kwargs) -> Result[R, E]:
@@ -595,12 +601,17 @@ def _catch[E: BaseException](*exceptions: type[E]) -> _ResultDecorator[E]:
 @overload
 def resulty() -> _ResultDecorator[Exception]: ...
 @overload
-def resulty[E: BaseException](catch: type[E], *catches: type[E]) -> _ResultDecorator[E]: ...
+def resulty[E: Exception](catch: type[E], *catches: type[E]) -> _ResultDecorator[E]: ...
 def resulty(catch: Any = None, *catches: Any) -> Any:
     """Decorate a function so raised exceptions become ``Err`` values.
 
     The decorated function returns ``Ok`` with its normal return value, or
     ``Err`` with the first exception matching the configured types.
+
+    Only ``Exception`` subclasses can be captured. ``BaseException`` such as
+    ``KeyboardInterrupt``, ``SystemExit``, and :class:`rezult.PanicError`
+    always propagate, so a panic is never converted into a recoverable
+    ``Err``.
 
     Args:
         catch: First exception type to catch. When omitted, ``Exception`` is
@@ -611,8 +622,9 @@ def resulty(catch: Any = None, *catches: Any) -> Any:
         A decorator that wraps the target function.
 
     Raises:
-        TypeError: If ``catch`` is not an exception type, or if the decorated
-            function is async.
+        SystemExit: Via :func:`rezult.panic` with a ``TypeError`` payload when
+            ``catch`` is not an ``Exception`` subclass, when the decorator is
+            applied bare, or when the decorated function is async.
 
     Example:
         >>> @resulty()
@@ -629,7 +641,7 @@ def resulty(catch: Any = None, *catches: Any) -> Any:
     if catch is None:
         return _catch(Exception)
 
-    if not (isinstance(catch, type) and issubclass(catch, BaseException)):
-        raise TypeError("resulty() expects exception types; write @resulty() or @resulty(SomeError)")
+    if not (isinstance(catch, type) and issubclass(catch, Exception)):
+        panic(TypeError("resulty() expects exception types; write @resulty() or @resulty(SomeError)"))
 
     return _catch(catch, *catches)

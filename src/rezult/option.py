@@ -11,6 +11,7 @@ from functools import wraps
 from inspect import iscoroutinefunction
 from typing import TYPE_CHECKING, Any, ClassVar, Final, Never, Self, final
 
+from .panic import panic
 from .result import Err, Ok, UnwrapError
 
 if TYPE_CHECKING:
@@ -601,7 +602,8 @@ def optionally[**P, R](func: Callable[P, R | None]) -> Callable[P, Option[R]]:
         ``Nothing`` for ``None``.
 
     Raises:
-        TypeError: If ``func`` is an async function.
+        SystemExit: Via :func:`rezult.panic` with a ``TypeError`` payload when
+            ``func`` is an async function.
 
     Example:
         >>> @optionally
@@ -614,7 +616,7 @@ def optionally[**P, R](func: Callable[P, R | None]) -> Callable[P, Option[R]]:
         Nothing
     """
     if iscoroutinefunction(func):
-        raise TypeError("optionally() cannot decorate async functions")
+        panic(TypeError("optionally() cannot decorate async functions"))
 
     @wraps(func)
     def new(*args: P.args, **kwargs: P.kwargs) -> Option[R]:

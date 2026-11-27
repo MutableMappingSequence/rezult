@@ -15,10 +15,12 @@ from rezult import (
     Nothing,
     Ok,
     Option,
+    PanicError,
     Result,
     Some,
     option_eval,
     optionally,
+    panic,
     result_eval,
     resulty,
 )
@@ -65,6 +67,16 @@ reveal_type(checked("1"))
 reveal_type(optional(1))
 reveal_type(result_eval(lambda: 1))
 reveal_type(option_eval(lambda: None))
+
+
+def require(value: int | None) -> int:
+    if value is None:
+        panic("missing value")
+    return value
+
+
+reveal_type(require(1))
+reveal_type(PanicError("boom"))
 """
 
 

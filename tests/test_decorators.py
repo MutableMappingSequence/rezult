@@ -4,6 +4,7 @@ from rezult import (
     Err,
     Nothing,
     Ok,
+    PanicError,
     Some,
     option_eval,
     optionally,
@@ -64,28 +65,45 @@ def test_resulty_catches_subclasses() -> None:
     assert isinstance(result.value, CustomError)
 
 
-def test_resulty_requires_exception_types() -> None:
-    with pytest.raises(TypeError, match="expects exception types"):
+def test_resulty_requires_exception_types(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as info:
         resulty(lambda: 1)  # type: ignore[call-overload]
+    assert info.value.code == -1
+    assert "TypeError: resulty() expects exception types" in capsys.readouterr().err
 
-    with pytest.raises(TypeError, match="expects exception types"):
+    with pytest.raises(SystemExit):
         resulty("ValueError")  # type: ignore[call-overload]
+    assert "TypeError: resulty() expects exception types" in capsys.readouterr().err
 
 
-def test_resulty_rejects_bare_decorator() -> None:
-    with pytest.raises(TypeError, match="expects exception types"):
+def test_resulty_rejects_base_exception_types(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit):
+        resulty(KeyboardInterrupt)
+    assert "TypeError: resulty() expects exception types" in capsys.readouterr().err
+
+    with pytest.raises(SystemExit):
+        resulty(PanicError)
+    assert "TypeError: resulty() expects exception types" in capsys.readouterr().err
+
+
+def test_resulty_rejects_bare_decorator(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit):
 
         @resulty  # type: ignore[call-overload]
         def fail() -> int:
             return 1
 
+    assert "TypeError: resulty() expects exception types" in capsys.readouterr().err
 
-def test_resulty_rejects_async() -> None:
+
+def test_resulty_rejects_async(capsys: pytest.CaptureFixture[str]) -> None:
     async def afunc() -> int:
         return 1
 
-    with pytest.raises(TypeError, match="cannot decorate async functions"):
+    with pytest.raises(SystemExit):
         resulty()(afunc)
+
+    assert "TypeError: resulty() cannot decorate async functions" in capsys.readouterr().err
 
 
 def test_resulty_preserves_metadata() -> None:
@@ -150,12 +168,15 @@ def test_optionally_preserves_metadata() -> None:
     assert getattr(wrapped, "__wrapped__") is original
 
 
-def test_optionally_rejects_async() -> None:
+def test_optionally_rejects_async(capsys: pytest.CaptureFixture[str]) -> None:
     async def afunc() -> int | None:
         return 1
 
-    with pytest.raises(TypeError, match="cannot decorate async functions"):
+    with pytest.raises(SystemExit) as info:
         optionally(afunc)
+
+    assert info.value.code == -1
+    assert "TypeError: optionally() cannot decorate async functions" in capsys.readouterr().err
 
 
 def test_optionally_propagates_exceptions() -> None:

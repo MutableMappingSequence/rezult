@@ -1,18 +1,13 @@
 import doctest
+import importlib
 from types import ModuleType
 
 import pytest
 
-import rezult.option
-import rezult.result
 
-
-@pytest.mark.parametrize(
-    "module",
-    [rezult.result, rezult.option],
-    ids=["result", "option"],
-)
-def test_module_doctests(module: ModuleType) -> None:
+@pytest.mark.parametrize("name", ["rezult.result", "rezult.option", "rezult.panic"])
+def test_module_doctests(name: str) -> None:
+    module: ModuleType = importlib.import_module(name)
     outcome = doctest.testmod(module, verbose=False)
     assert outcome.failed == 0
     assert outcome.attempted > 0
