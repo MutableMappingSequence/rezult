@@ -17,3 +17,6 @@ wheels/
 .coverage.*
 htmlcov/
 .coverage
+
+# Agents
+.workbuddy/

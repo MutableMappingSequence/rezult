@@ -135,7 +135,8 @@ print(divide(1, 0).map_err(str).unwrap_or(-1))  # -1
 
 Other useful methods include `is_ok()`, `is_err()`, `ok()`, `err()`,
 `map_or()`, `inspect()`, `unwrap()`, `expect()`, `or_res()`, and
-`or_else_res()`.
+`or_else_res()`. Nested results unwrap with `result_flatten()` and
+`result_transpose()`.
 
 ### Option
 
@@ -174,7 +175,8 @@ find_user(3).or_opt(Some("guest"))          # Some('guest')
 
 Other useful methods include `is_some()`, `is_none()`, `ok_or()`,
 `map_or()`, `map_or_else()`, `and_then_opt()`, `or_else_opt()`, `xor()`,
-`zip()`, and `unwrap()`.
+`zip()`, and `unwrap()`. Nested options unwrap with `option_flatten()` and
+`option_transpose()`.
 
 ### Decorators
 
@@ -330,18 +332,26 @@ def unwrap_value(option: Option[int]) -> int:
 | `Err(error)` | Failed `Result` variant |
 | `Some(value)` | Non-empty `Option` variant |
 | `Nothing()` | Empty `Option` variant (singleton) |
-| `Result` | Base class and combinators for fallible values |
-| `Option` | Base class and combinators for optional values |
+| `Result` | Union alias `Ok[T] | Err[E]` |
+| `Option` | Union alias `Some[T] | Nothing` |
 | `UnwrapError` | Raised by `unwrap`, `expect`, `unwrap_err`, and `expect_err` |
 | `resulty(...)` | Decorator: exceptions become `Err` |
 | `optionally` | Decorator: `None` becomes `Nothing()` |
 | `result_eval(expr, *args, **kwargs)` | Evaluate a callable, capturing exceptions as `Err` |
 | `option_eval(expr, *args, **kwargs)` | Evaluate a callable, converting `None` to `Nothing()` |
+| `result_flatten(result)` | Flatten a `Result[Result[T, E], E]` |
+| `result_transpose(result)` | Swap `Result[Option[T], E]` into `Option[Result[T, E]]` |
+| `option_flatten(option)` | Flatten an `Option[Option[T]]` |
+| `option_transpose(option)` | Swap `Option[Result[T, E]]` into `Result[Option[T], E]` |
 | `panic(msg, *, exception=None, code=-1)` | Print a traceback ending in the error, then exit with `code` |
 | `PanicError` | Default error reported by `panic`; a `BaseException`, not an `Exception` |
 
-Both types support structural pattern matching, equality by variant and
-contained value, and hashing.
+`Result` and `Option` are union aliases over their variants, so `Result[int, str]`
+is exactly `Ok[int] | Err[str]` and `Option[int]` is `Some[int] | Nothing`.
+Because the variants are a closed set, a `match` over either type is exhaustive
+with just the variant cases; the variants share their combinators through a
+private base class, and support equality by variant and contained value, and
+hashing.
 
 ## Contributing
 

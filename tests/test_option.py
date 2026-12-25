@@ -1,6 +1,17 @@
+from typing import TypeAliasType, get_args, get_origin
+
 import pytest
 
-from rezult import Err, Nothing, Ok, Option, Some, UnwrapError
+from rezult import (
+    Err,
+    Nothing,
+    Ok,
+    Option,
+    Some,
+    UnwrapError,
+    option_flatten,
+    option_transpose,
+)
 
 
 def _fail_on_int_bool(value: int) -> bool:
@@ -152,15 +163,15 @@ def test_zip() -> None:
 
 
 def test_flatten() -> None:
-    assert Option.flatten(Some(Some(1))) == Some(1)
-    assert Option.flatten(Some(Nothing())) == Nothing()
-    assert Option.flatten(Nothing()) == Nothing()
+    assert option_flatten(Some(Some(1))) == Some(1)
+    assert option_flatten(Some(Nothing())) == Nothing()
+    assert option_flatten(Nothing()) == Nothing()
 
 
 def test_transpose() -> None:
-    assert Option.transpose(Some(Ok(1))) == Ok(Some(1))
-    assert Option.transpose(Some(Err("e"))) == Err("e")
-    assert Option.transpose(Nothing()) == Ok(Nothing())
+    assert option_transpose(Some(Ok(1))) == Ok(Some(1))
+    assert option_transpose(Some(Err("e"))) == Err("e")
+    assert option_transpose(Nothing()) == Ok(Nothing())
 
 
 def test_equality() -> None:
@@ -207,6 +218,8 @@ def test_pattern_matching() -> None:
     assert describe(Nothing()) == "nothing"
 
 
-def test_base_class_cannot_be_instantiated() -> None:
-    with pytest.raises(NotImplementedError):
-        Option()
+def test_option_is_union_of_some_and_nothing() -> None:
+    assert isinstance(Option, TypeAliasType)
+    some_member, nothing_member = get_args(Option.__value__)
+    assert get_origin(some_member) is Some
+    assert nothing_member is Nothing

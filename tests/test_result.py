@@ -1,6 +1,17 @@
+from typing import TypeAliasType, get_args, get_origin
+
 import pytest
 
-from rezult import Err, Nothing, Ok, Result, Some, UnwrapError
+from rezult import (
+    Err,
+    Nothing,
+    Ok,
+    Result,
+    Some,
+    UnwrapError,
+    result_flatten,
+    result_transpose,
+)
 
 
 def _fail_on_int(value: int) -> None:
@@ -148,15 +159,15 @@ def test_or_else_res() -> None:
 
 
 def test_transpose() -> None:
-    assert Result.transpose(Ok(Some(1))) == Some(Ok(1))
-    assert Result.transpose(Ok(Nothing())) == Nothing()
-    assert Result.transpose(Err("e")) == Some(Err("e"))
+    assert result_transpose(Ok(Some(1))) == Some(Ok(1))
+    assert result_transpose(Ok(Nothing())) == Nothing()
+    assert result_transpose(Err("e")) == Some(Err("e"))
 
 
 def test_flatten() -> None:
-    assert Result.flatten(Ok(Ok(1))) == Ok(1)
-    assert Result.flatten(Ok(Err("e"))) == Err("e")
-    assert Result.flatten(Err("e")) == Err("e")
+    assert result_flatten(Ok(Ok(1))) == Ok(1)
+    assert result_flatten(Ok(Err("e"))) == Err("e")
+    assert result_flatten(Err("e")) == Err("e")
 
 
 def test_equality() -> None:
@@ -202,6 +213,8 @@ def test_pattern_matching() -> None:
     assert describe(Err("e")) == "err:e"
 
 
-def test_base_class_cannot_be_instantiated() -> None:
-    with pytest.raises(NotImplementedError):
-        Result()
+def test_result_is_union_of_ok_and_err() -> None:
+    assert isinstance(Result, TypeAliasType)
+    ok_member, err_member = get_args(Result.__value__)
+    assert get_origin(ok_member) is Ok
+    assert get_origin(err_member) is Err

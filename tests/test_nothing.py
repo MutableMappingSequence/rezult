@@ -1,5 +1,6 @@
 import copy
 import pickle
+from typing import get_args
 
 import pytest
 
@@ -12,7 +13,7 @@ def test_singleton_identity() -> None:
 
 def test_is_option() -> None:
     assert isinstance(Nothing(), Nothing)
-    assert isinstance(Nothing(), Option)
+    assert Nothing in get_args(Option.__value__)
 
 
 def test_copy_and_deepcopy() -> None:

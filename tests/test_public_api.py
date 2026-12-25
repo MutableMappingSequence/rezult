@@ -15,9 +15,13 @@ from rezult import (
     Some,
     UnwrapError,
     option_eval,
+    option_flatten,
+    option_transpose,
     optionally,
     panic,
     result_eval,
+    result_flatten,
+    result_transpose,
     resulty,
 )
 
@@ -36,6 +40,10 @@ def test_root_exports() -> None:
     assert rezult.optionally is optionally
     assert rezult.panic is panic
     assert rezult.PanicError is PanicError
+    assert rezult.option_flatten is option_flatten
+    assert rezult.option_transpose is option_transpose
+    assert rezult.result_flatten is result_flatten
+    assert rezult.result_transpose is result_transpose
 
 
 def test_submodules_are_not_shadowed() -> None:

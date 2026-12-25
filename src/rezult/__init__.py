@@ -1,13 +1,17 @@
 from .option import Nothing as Nothing
 from .option import Option as Option
 from .option import Some as Some
+from .option import flatten as option_flatten
 from .option import option_eval as option_eval
 from .option import optionally as optionally
+from .option import transpose as option_transpose
 from .panic import PanicError as PanicError
 from .panic import panic as panic
 from .result import Err as Err
 from .result import Ok as Ok
 from .result import Result as Result
 from .result import UnwrapError as UnwrapError
+from .result import flatten as result_flatten
 from .result import result_eval as result_eval
 from .result import resulty as resulty
+from .result import transpose as result_transpose

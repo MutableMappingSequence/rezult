@@ -19,9 +19,13 @@ from rezult import (
     Result,
     Some,
     option_eval,
+    option_flatten,
+    option_transpose,
     optionally,
     panic,
     result_eval,
+    result_flatten,
+    result_transpose,
     resulty,
 )
 
@@ -39,12 +43,12 @@ reveal_type(option)
 reveal_type(nothing)
 
 nested_result: Result[Option[int], str] = Ok(Some(1))
-reveal_type(Result.transpose(nested_result))
-reveal_type(Result.flatten(Ok(Ok(1))))
+reveal_type(result_transpose(nested_result))
+reveal_type(result_flatten(Ok(Ok(1))))
 
 nested_option: Option[Result[int, str]] = Some(Ok(1))
-reveal_type(Option.transpose(nested_option))
-reveal_type(Option.flatten(Some(Some(1))))
+reveal_type(option_transpose(nested_option))
+reveal_type(option_flatten(Some(Some(1))))
 
 
 @resulty()
@@ -106,5 +110,9 @@ def test_mypy_accepts_public_api(tmp_path: Path) -> None:
 
     output = completed.stdout + completed.stderr
     assert completed.returncode == 0, output
-    assert "Result[int, str]" in output
-    assert "Option[int]" in output
+    # ``Result`` and ``Option`` are unions, so mypy reveals the variants.
+    assert 'Revealed type is "rezult.result.Ok[int] | rezult.result.Err[str]"' in output
+    assert 'Revealed type is "rezult.option.Some[int] | rezult.option.Nothing"' in output
+    # Nested literal arguments narrow to the single variant that can come back.
+    assert 'Revealed type is "rezult.result.Ok[int]"' in output
+    assert 'Revealed type is "rezult.option.Some[int]"' in output

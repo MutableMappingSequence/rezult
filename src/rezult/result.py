@@ -1,12 +1,19 @@
 """A Rust-inspired ``Result`` type for explicit error handling.
 
-``Result[T, E]`` represents either success (``Ok``) or failure (``Err``),
-making error handling visible in the type signature.
+``Result[T, E]`` is the union of ``Ok[T]`` and ``Err[E]``, making error
+handling visible in the type signature.
+
+Example:
+    >>> match Ok(1):
+    ...     case Ok(value):
+    ...         print(value)
+    ...     case Err(error):
+    ...         print(error)
+    1
 """
 
 from __future__ import annotations
 
-from abc import abstractmethod
 from collections.abc import Callable
 from functools import wraps
 from inspect import iscoroutinefunction
@@ -14,9 +21,8 @@ from typing import TYPE_CHECKING, Any, Final, Protocol, Self, cast, overload
 
 from .panic import panic
 
-
 if TYPE_CHECKING:
-    from .option import Option
+    from .option import Nothing, Option, Some
 
 
 def _any_ok(anything: Any) -> Ok[Any]:
@@ -25,9 +31,6 @@ def _any_ok(anything: Any) -> Ok[Any]:
 
 def _any_err(anything: Any) -> Err[Any]:
     return anything
-
-
-_UNSUPPORTED = NotImplementedError("Unsupported result type")
 
 
 class UnwrapError(Exception):
@@ -39,35 +42,17 @@ class UnwrapError(Exception):
     """
 
 
-class Result[T, E]:
-    """The outcome of an operation that can fail.
+class _ResultBase[T, E]:
+    """The methods shared by ``Ok`` and ``Err``.
 
-    ``Result`` is an abstract base class; every instance is either ``Ok`` or
-    ``Err``. Branch on the variant with pattern matching or with the
-    ``is_ok``/``is_err`` helpers.
-
-    Example:
-        >>> match Ok(1):
-        ...     case Ok(value):
-        ...         print(value)
-        ...     case Err(error):
-        ...         print(error)
-        1
+    ``Result`` is the union ``Ok[T] | Err[E]``; this private base exists only
+    so the combinators are written once. Every method branches on the variant
+    with pattern matching, and since ``Ok`` and ``Err`` are the only variants
+    the matches are exhaustive without a catch-all case.
     """
 
     __slots__ = ("value",)
     __match_args__ = ("value",)
-
-    @abstractmethod
-    def __init__(self) -> None:
-        """Initialize a result variant.
-
-        ``Result`` is abstract; instantiate ``Ok`` or ``Err`` instead.
-
-        Raises:
-            NotImplementedError: Always, when called on ``Result`` directly.
-        """
-        raise NotImplementedError("You should implement __init__ for the variant first.")
 
     # ==========
     # Assertions
@@ -90,13 +75,11 @@ class Result[T, E]:
         Returns:
             The predicate's result when this is ``Ok``, otherwise ``False``.
         """
-        match self:
+        match cast("Result[T, E]", self):
             case Ok(value):
                 return f(value)
             case Err():
                 return False
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
     def is_err(self) -> bool:
         """Return whether the result is ``Err``.
@@ -115,13 +98,11 @@ class Result[T, E]:
         Returns:
             The predicate's result when this is ``Err``, otherwise ``False``.
         """
-        match self:
+        match cast("Result[T, E]", self):
             case Ok():
                 return False
             case Err(value):
                 return f(value)
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
     # ========
     # Castings
@@ -135,13 +116,11 @@ class Result[T, E]:
         """
         from .option import Nothing, Some
 
-        match self:
+        match cast("Result[T, E]", self):
             case Ok(value):
                 return Some(value)
             case Err():
                 return Nothing()
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
     def err(self) -> Option[E]:
         """Convert to an ``Option``, discarding the success value.
@@ -151,13 +130,11 @@ class Result[T, E]:
         """
         from .option import Nothing, Some
 
-        match self:
+        match cast("Result[T, E]", self):
             case Ok():
                 return Nothing()
             case Err(value):
                 return Some(value)
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
     # ========
     # Mappings
@@ -172,13 +149,11 @@ class Result[T, E]:
         Returns:
             A new ``Result`` with the mapped value, or the original error.
         """
-        match self:
+        match cast("Result[T, E]", self):
             case Ok(value):
                 return Ok(op(value))
             case Err(value):
                 return Err(value)
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
     def map_or[U](self, default: U, f: Callable[[T], U]) -> U:
         """Return the mapped success value, or ``default`` for ``Err``.
@@ -190,13 +165,11 @@ class Result[T, E]:
         Returns:
             The mapped value or ``default``.
         """
-        match self:
+        match cast("Result[T, E]", self):
             case Ok(value):
                 return f(value)
             case Err():
                 return default
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
     def map_err[F](self, op: Callable[[E], F]) -> Result[T, F]:
         """Apply ``op`` to the error value, leaving ``Ok`` untouched.
@@ -207,13 +180,11 @@ class Result[T, E]:
         Returns:
             A new ``Result`` with the mapped error, or the original success.
         """
-        match self:
+        match cast("Result[T, E]", self):
             case Ok(value):
                 return Ok(value)
             case Err(value):
                 return Err(op(value))
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
     # ===========
     # Inspectings
@@ -259,13 +230,11 @@ class Result[T, E]:
             UnwrapError: If this is ``Err``; the error value becomes the
                 exception argument.
         """
-        match self:
+        match cast("Result[T, E]", self):
             case Ok(value):
                 return value
             case Err(value):
                 raise UnwrapError(value)
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
     def unwrap_or(self, default: T) -> T:
         """Return the success value or ``default``.
@@ -276,13 +245,11 @@ class Result[T, E]:
         Returns:
             The ``Ok`` value or ``default``.
         """
-        match self:
+        match cast("Result[T, E]", self):
             case Ok(value):
                 return value
             case Err():
                 return default
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
     def unwrap_or_else(self, op: Callable[[E], T]) -> T:
         """Return the success value or compute one from the error.
@@ -293,13 +260,11 @@ class Result[T, E]:
         Returns:
             The ``Ok`` value or the value produced by ``op``.
         """
-        match self:
+        match cast("Result[T, E]", self):
             case Ok(value):
                 return value
             case Err(value):
                 return op(value)
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
     def expect(self, msg: str) -> T:
         """Return the success value, raising with ``msg`` on ``Err``.
@@ -313,13 +278,11 @@ class Result[T, E]:
         Raises:
             UnwrapError: If this is ``Err``.
         """
-        match self:
+        match cast("Result[T, E]", self):
             case Ok(value):
                 return value
             case Err():
                 raise UnwrapError(msg)
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
     def unwrap_err(self) -> E:
         """Return the error value.
@@ -331,13 +294,11 @@ class Result[T, E]:
             UnwrapError: If this is ``Ok``; the success value becomes the
                 exception argument.
         """
-        match self:
+        match cast("Result[T, E]", self):
             case Ok(value):
                 raise UnwrapError(value)
             case Err(value):
                 return value
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
     def expect_err(self, msg: str) -> E:
         """Return the error value, raising with ``msg`` on ``Ok``.
@@ -351,13 +312,11 @@ class Result[T, E]:
         Raises:
             UnwrapError: If this is ``Ok``.
         """
-        match self:
+        match cast("Result[T, E]", self):
             case Ok():
                 raise UnwrapError(msg)
             case Err(value):
                 return value
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
     # =========
     # Operating
@@ -373,13 +332,11 @@ class Result[T, E]:
             ``res`` when this is ``Ok``, otherwise a new ``Err`` holding the
             same error.
         """
-        match self:
+        match cast("Result[T, E]", self):
             case Ok():
                 return res
             case Err(value):
                 return Err(value)
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
     def and_then_res[U](self, op: Callable[[T], Result[U, E]]) -> Result[U, E]:
         """Chain another fallible operation.
@@ -392,13 +349,11 @@ class Result[T, E]:
             The result of ``op`` when this is ``Ok``, otherwise the original
             error.
         """
-        match self:
+        match cast("Result[T, E]", self):
             case Ok(value):
                 return op(value)
             case Err(value):
                 return Err(value)
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
     def or_res[F](self, res: Result[T, F]) -> Result[T, F]:
         """Return this result if it is ``Ok``, otherwise ``res``.
@@ -409,13 +364,11 @@ class Result[T, E]:
         Returns:
             This result when it is ``Ok``, otherwise ``res``.
         """
-        match self:
+        match cast("Result[T, E]", self):
             case Ok(value):
                 return Ok(value)
             case Err():
                 return res
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
     def or_else_res[F](self, op: Callable[[E], Result[T, F]]) -> Result[T, F]:
         """Return this result if it is ``Ok``, otherwise call ``op``.
@@ -427,68 +380,14 @@ class Result[T, E]:
         Returns:
             This result when it is ``Ok``, otherwise the result of ``op``.
         """
-        match self:
+        match cast("Result[T, E]", self):
             case Ok(value):
                 return Ok(value)
             case Err(value):
                 return op(value)
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
-
-    @classmethod
-    def transpose(cls, result: Result[Option[T], E]) -> Option[Result[T, E]]:
-        """Swap ``Result`` and ``Option`` nesting.
-
-        Args:
-            result: A ``Result`` whose success value may be an ``Option``.
-
-        Returns:
-            ``Some(Ok(value))`` for ``Ok(Some(value))``, ``Nothing`` for
-            ``Ok(Nothing())``, and ``Some(Err(error))`` for ``Err(error)``.
-
-        Example:
-            >>> from rezult.option import Nothing, Some
-            >>> Result.transpose(Ok(Some(1)))
-            Some(Ok(1))
-            >>> Result.transpose(Ok(Nothing()))
-            Nothing
-        """
-        from .option import Nothing, Some
-
-        match result:
-            case Ok(Some(value)):
-                return Some(Ok(value))
-            case Ok(Nothing()):
-                return Nothing()
-            case Err(value):
-                return Some(Err(value))
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
-
-    @classmethod
-    def flatten(cls, result: Result[Result[T, E], E]) -> Result[T, E]:
-        """Flatten a nested ``Result``.
-
-        Args:
-            result: A ``Result`` whose success value is another ``Result``.
-
-        Returns:
-            The inner result, or the outer error.
-
-        Example:
-            >>> Result.flatten(Ok(Ok(1)))
-            Ok(1)
-        """
-        match result:
-            case Ok(inner):
-                return inner
-            case Err(value):
-                return Err(value)
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
 
-class Ok[T](Result[T, Any]):
+class Ok[T](_ResultBase[T, Any]):
     """The success variant of ``Result``.
 
     Args:
@@ -518,7 +417,7 @@ class Ok[T](Result[T, Any]):
         return hash((Ok, self.value))
 
 
-class Err[E](Result[Any, E]):
+class Err[E](_ResultBase[Any, E]):
     """The failure variant of ``Result``.
 
     Args:
@@ -546,6 +445,81 @@ class Err[E](Result[Any, E]):
 
     def __hash__(self) -> int:
         return hash((Err, self.value))
+
+
+type Result[T, E] = Ok[T] | Err[E]
+
+
+@overload
+def flatten[E](result: Err[E]) -> Err[E]: ...
+@overload
+def flatten[T](result: Ok[Ok[T]]) -> Ok[T]: ...
+@overload
+def flatten[E](result: Ok[Err[E]]) -> Err[E]: ...
+@overload
+def flatten[T, E](result: Ok[Result[T, E]]) -> Result[T, E]: ...
+def flatten(result: Any) -> Any:
+    """Flatten a nested ``Result``.
+
+    Args:
+        result: A ``Result`` whose success value is another ``Result``.
+
+    Returns:
+        The inner result, or the outer error.
+
+    Example:
+        >>> flatten(Ok(Ok(1)))
+        Ok(1)
+        >>> flatten(Ok(Err("e")))
+        Err('e')
+        >>> flatten(Err("e"))
+        Err('e')
+    """
+    match result:
+        case Ok(inner):
+            return inner
+        case Err(value):
+            return Err(value)
+
+
+@overload
+def transpose[E](result: Err[E]) -> Some[Err[E]]: ...
+@overload
+def transpose[T](result: Ok[Some[T]]) -> Some[Ok[T]]: ...
+@overload
+def transpose(result: Ok[Nothing]) -> Nothing: ...
+@overload
+def transpose[T](result: Ok[Option[T]]) -> Option[Ok[T]]: ...
+def transpose(result: Any) -> Any:
+    """Swap ``Result`` and ``Option`` nesting.
+
+    Args:
+        result: A ``Result`` whose success value may be an ``Option``.
+
+    Returns:
+        ``Some(Ok(value))`` for ``Ok(Some(value))``, ``Nothing`` for
+        ``Ok(Nothing())``, and ``Some(Err(error))`` for ``Err(error)``.
+
+    Example:
+        >>> from rezult.option import Nothing, Some
+        >>> transpose(Ok(Some(1)))
+        Some(Ok(1))
+        >>> transpose(Ok(Nothing()))
+        Nothing
+        >>> transpose(Err("e"))
+        Some(Err('e'))
+    """
+    from .option import Nothing, Some
+
+    match result:
+        case Ok(inner):
+            match inner:
+                case Some(value):
+                    return Some(Ok(value))
+                case Nothing():
+                    return Nothing()
+        case Err(value):
+            return Some(Err(value))
 
 
 def result_eval[**P, T](expr: Callable[P, T], *args: P.args, **kwargs: P.kwargs) -> Result[T, Exception]:

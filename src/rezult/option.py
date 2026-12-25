@@ -1,7 +1,16 @@
 """A Rust-inspired ``Option`` type for values that may be absent.
 
-``Option[T]`` represents either a present value (``Some``) or no value
-(``Nothing``), replacing ad-hoc ``None`` checks with an explicit type.
+``Option[T]`` is the union of ``Some[T]`` and ``Nothing``, replacing ad-hoc
+``None`` checks with an explicit type. ``Nothing`` is a singleton, so it can
+be checked with ``is``.
+
+Example:
+    >>> match Some(1):
+    ...     case Some(value):
+    ...         print(value)
+    ...     case Nothing():
+    ...         print("empty")
+    1
 """
 
 from __future__ import annotations
@@ -9,7 +18,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from functools import wraps
 from inspect import iscoroutinefunction
-from typing import TYPE_CHECKING, Any, ClassVar, Final, Never, Self, final
+from typing import TYPE_CHECKING, Any, ClassVar, Final, Never, Self, cast, final, overload
 
 from .panic import panic
 from .result import Err, Ok, UnwrapError
@@ -22,33 +31,16 @@ def _any_some(anything: Any) -> Some[Any]:
     return anything
 
 
-_UNSUPPORTED = NotImplementedError("Unsupported option type")
+class _OptionBase[T]:
+    """The methods shared by ``Some`` and ``Nothing``.
 
-
-class Option[T]:
-    """An optional value: either ``Some`` or ``Nothing``.
-
-    ``Option`` is an abstract base class; every instance is either ``Some`` or
-    ``Nothing``. ``Nothing`` is a singleton, so it can be checked with ``is``.
-
-    Example:
-        >>> match Some(1):
-        ...     case Some(value):
-        ...         print(value)
-        ...     case Nothing():
-        ...         print("empty")
-        1
+    ``Option`` is the union ``Some[T] | Nothing``; this private base exists
+    only so the combinators are written once. Every method branches on the
+    variant with pattern matching, and since ``Some`` and ``Nothing`` are the
+    only variants the matches are exhaustive without a catch-all case.
     """
 
-    def __init__(self) -> None:
-        """Initialize an option variant.
-
-        ``Option`` is abstract; instantiate ``Some`` or ``Nothing`` instead.
-
-        Raises:
-            NotImplementedError: Always, when called on ``Option`` directly.
-        """
-        raise NotImplementedError("You should implement __init__ for the variant first.")
+    __slots__ = ()
 
     # ==========
     # Assertions
@@ -71,13 +63,11 @@ class Option[T]:
         Returns:
             The predicate's result when this is ``Some``, otherwise ``False``.
         """
-        match self:
+        match cast("Option[T]", self):
             case Some(value):
                 return f(value)
             case Nothing():
                 return False
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
     def is_none(self) -> bool:
         """Return whether the option is ``Nothing``.
@@ -96,13 +86,11 @@ class Option[T]:
         Returns:
             The predicate's result when this is ``Some``, otherwise ``True``.
         """
-        match self:
+        match cast("Option[T]", self):
             case Some(value):
                 return f(value)
             case Nothing():
                 return True
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
     # ========
     # Castings
@@ -117,13 +105,11 @@ class Option[T]:
         Returns:
             ``Ok`` with the contained value, or ``Err(err)``.
         """
-        match self:
+        match cast("Option[T]", self):
             case Some(value):
                 return Ok(value)
             case Nothing():
                 return Err(err)
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
     def ok_or_else[E](self, op: Callable[[], E]) -> Result[T, E]:
         """Convert to a ``Result``, computing the error lazily.
@@ -136,13 +122,11 @@ class Option[T]:
             ``Ok`` with the contained value, or ``Err`` with the produced
             error.
         """
-        match self:
+        match cast("Option[T]", self):
             case Some(value):
                 return Ok(value)
             case Nothing():
                 return Err(op())
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
     # ========
     # Mappings
@@ -157,13 +141,11 @@ class Option[T]:
         Returns:
             ``Some`` with the mapped value, or ``Nothing``.
         """
-        match self:
+        match cast("Option[T]", self):
             case Some(value):
                 return Some(op(value))
             case Nothing():
                 return Nothing()
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
     def map_or[U](self, default: U, f: Callable[[T], U]) -> U:
         """Return the mapped contained value, or ``default``.
@@ -175,13 +157,11 @@ class Option[T]:
         Returns:
             The mapped value or ``default``.
         """
-        match self:
+        match cast("Option[T]", self):
             case Some(value):
                 return f(value)
             case Nothing():
                 return default
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
     def map_or_else[U](self, default: Callable[[], U], f: Callable[[T], U]) -> U:
         """Return the mapped contained value, or compute a default.
@@ -194,13 +174,11 @@ class Option[T]:
         Returns:
             The mapped value or the value produced by ``default``.
         """
-        match self:
+        match cast("Option[T]", self):
             case Some(value):
                 return f(value)
             case Nothing():
                 return default()
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
     # ===========
     # Inspectings
@@ -232,13 +210,11 @@ class Option[T]:
         Raises:
             UnwrapError: If this is ``Nothing``.
         """
-        match self:
+        match cast("Option[T]", self):
             case Some(value):
                 return value
             case Nothing():
                 raise UnwrapError("Called unwrap on a Nothing value")
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
     def unwrap_or(self, default: T) -> T:
         """Return the contained value or ``default``.
@@ -249,13 +225,11 @@ class Option[T]:
         Returns:
             The ``Some`` value or ``default``.
         """
-        match self:
+        match cast("Option[T]", self):
             case Some(value):
                 return value
             case Nothing():
                 return default
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
     def unwrap_or_else(self, op: Callable[[], T]) -> T:
         """Return the contained value or compute one.
@@ -267,13 +241,11 @@ class Option[T]:
         Returns:
             The ``Some`` value or the value produced by ``op``.
         """
-        match self:
+        match cast("Option[T]", self):
             case Some(value):
                 return value
             case Nothing():
                 return op()
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
     def expect(self, msg: str) -> T:
         """Return the contained value, raising with ``msg`` on ``Nothing``.
@@ -287,13 +259,11 @@ class Option[T]:
         Raises:
             UnwrapError: If this is ``Nothing``.
         """
-        match self:
+        match cast("Option[T]", self):
             case Some(value):
                 return value
             case Nothing():
                 raise UnwrapError(msg)
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
     # =========
     # Filtering
@@ -308,13 +278,12 @@ class Option[T]:
         Returns:
             This option when the predicate holds, otherwise ``Nothing``.
         """
-        match self:
+        option = cast("Option[T]", self)
+        match option:
             case Some(value):
-                return self if predicate(value) else Nothing()
+                return option if predicate(value) else Nothing()
             case Nothing():
-                return self
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
+                return option
 
     # =========
     # Operating
@@ -329,13 +298,11 @@ class Option[T]:
         Returns:
             ``opt`` when this is ``Some``, otherwise ``Nothing``.
         """
-        match self:
+        match cast("Option[T]", self):
             case Some():
                 return opt
             case Nothing():
                 return Nothing()
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
     def and_then_opt[U](self, op: Callable[[T], Option[U]]) -> Option[U]:
         """Chain another optional operation.
@@ -347,13 +314,11 @@ class Option[T]:
         Returns:
             The result of ``op`` when this is ``Some``, otherwise ``Nothing``.
         """
-        match self:
+        match cast("Option[T]", self):
             case Some(value):
                 return op(value)
             case Nothing():
                 return Nothing()
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
     def or_opt(self, opt: Option[T]) -> Option[T]:
         """Return this option if it is ``Some``, otherwise ``opt``.
@@ -364,13 +329,12 @@ class Option[T]:
         Returns:
             This option when it is ``Some``, otherwise ``opt``.
         """
-        match self:
+        option = cast("Option[T]", self)
+        match option:
             case Some():
-                return self
+                return option
             case Nothing():
                 return opt
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
     def or_else_opt(self, op: Callable[[], Option[T]]) -> Option[T]:
         """Return this option if it is ``Some``, otherwise call ``op``.
@@ -382,13 +346,12 @@ class Option[T]:
         Returns:
             This option when it is ``Some``, otherwise the result of ``op``.
         """
-        match self:
+        option = cast("Option[T]", self)
+        match option:
             case Some():
-                return self
+                return option
             case Nothing():
                 return op()
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
     def xor(self, opt: Option[T]) -> Option[T]:
         """Return the value from exactly one of the two options.
@@ -400,15 +363,16 @@ class Option[T]:
             The ``Some`` value when exactly one option is ``Some``, otherwise
             ``Nothing``.
         """
-        match (self, opt):
-            case (Some(_) as some, Nothing()):
-                return some
-            case (Nothing(), Some(_) as some):
-                return some
-            case (Some(_), Some(_)) | (Nothing(), Nothing()):
-                return Nothing()
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
+        option = cast("Option[T]", self)
+        match option:
+            case Some():
+                match opt:
+                    case Some():
+                        return Nothing()
+                    case Nothing():
+                        return option
+            case Nothing():
+                return opt
 
     def zip[U](self, other: Option[U]) -> Option[tuple[T, U]]:
         """Combine two options into a tuple.
@@ -420,71 +384,18 @@ class Option[T]:
             ``Some((left, right))`` when both are ``Some``, otherwise
             ``Nothing``.
         """
-        match (self, other):
-            case (Some(left), Some(right)):
-                return Some((left, right))
-            case (Some(_), Nothing()) | (Nothing(), Some(_)) | (Nothing(), Nothing()):
-                return Nothing()
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
-
-    # =============
-    # Transformings
-    # =============
-
-    @classmethod
-    def flatten(cls, option: Option[Option[T]]) -> Option[T]:
-        """Flatten a nested ``Option``.
-
-        Args:
-            option: An ``Option`` whose value is another ``Option``.
-
-        Returns:
-            The inner option.
-
-        Example:
-            >>> Option.flatten(Some(Some(1)))
-            Some(1)
-            >>> Option.flatten(Some(Nothing()))
-            Nothing
-        """
-        match option:
-            case Some(inner):
-                return inner
+        match cast("Option[T]", self):
+            case Some(left):
+                match other:
+                    case Some(right):
+                        return Some((left, right))
+                    case Nothing():
+                        return Nothing()
             case Nothing():
                 return Nothing()
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
-
-    @classmethod
-    def transpose[E](cls, option: Option[Result[T, E]]) -> Result[Option[T], E]:
-        """Swap ``Option`` and ``Result`` nesting.
-
-        Args:
-            option: An ``Option`` whose value may be a ``Result``.
-
-        Returns:
-            ``Ok(Some(value))`` for ``Some(Ok(value))``, ``Err(error)`` for
-            ``Some(Err(error))``, and ``Ok(Nothing())`` for ``Nothing()``.
-
-        Example:
-            >>> Option.transpose(Some(Ok(1)))
-            Ok(Some(1))
-            >>> Option.transpose(Nothing())
-            Ok(Nothing)
-        """
-        match option:
-            case Some(Ok(value)):
-                return Ok(Some(value))
-            case Some(Err(value)):
-                return Err(value)
-            case Nothing():
-                return Ok(Nothing())
-            case _:  # pragma: no cover
-                raise _UNSUPPORTED
 
 
-class Some[T](Option[T]):
+class Some[T](_OptionBase[T]):
     """The variant of ``Option`` that contains a value.
 
     Args:
@@ -518,7 +429,7 @@ class Some[T](Option[T]):
 
 
 @final
-class Nothing(Option[Any]):
+class Nothing(_OptionBase[Any]):
     """The empty variant of ``Option``.
 
     ``Nothing`` is a singleton: every call to ``Nothing()`` returns the same
@@ -565,6 +476,78 @@ class Nothing(Option[Any]):
 
     def __reduce__(self) -> tuple[Any, ...]:
         return (Nothing, ())
+
+
+type Option[T] = Some[T] | Nothing
+
+
+@overload
+def flatten(option: Nothing) -> Nothing: ...
+@overload
+def flatten[T](option: Some[Some[T]]) -> Some[T]: ...
+@overload
+def flatten(option: Some[Nothing]) -> Nothing: ...
+@overload
+def flatten[T](option: Some[Option[T]]) -> Option[T]: ...
+def flatten(option: Any) -> Any:
+    """Flatten a nested ``Option``.
+
+    Args:
+        option: An ``Option`` whose value is another ``Option``.
+
+    Returns:
+        The inner option.
+
+    Example:
+        >>> flatten(Some(Some(1)))
+        Some(1)
+        >>> flatten(Some(Nothing()))
+        Nothing
+        >>> flatten(Nothing())
+        Nothing
+    """
+    match option:
+        case Some(inner):
+            return inner
+        case Nothing():
+            return Nothing()
+
+
+@overload
+def transpose(option: Nothing) -> Ok[Nothing]: ...
+@overload
+def transpose[T](option: Some[Ok[T]]) -> Ok[Some[T]]: ...
+@overload
+def transpose[E](option: Some[Err[E]]) -> Err[E]: ...
+@overload
+def transpose[T, E](option: Some[Result[T, E]]) -> Result[Some[T], E]: ...
+def transpose(option: Any) -> Any:
+    """Swap ``Option`` and ``Result`` nesting.
+
+    Args:
+        option: An ``Option`` whose value may be a ``Result``.
+
+    Returns:
+        ``Ok(Some(value))`` for ``Some(Ok(value))``, ``Err(error)`` for
+        ``Some(Err(error))``, and ``Ok(Nothing())`` for ``Nothing()``.
+
+    Example:
+        >>> transpose(Some(Ok(1)))
+        Ok(Some(1))
+        >>> transpose(Some(Err("e")))
+        Err('e')
+        >>> transpose(Nothing())
+        Ok(Nothing)
+    """
+    match option:
+        case Some(inner):
+            match inner:
+                case Ok(value):
+                    return Ok(Some(value))
+                case Err(value):
+                    return Err(value)
+        case Nothing():
+            return Ok(Nothing())
 
 
 def option_eval[**P, T](expr: Callable[P, T | None], *args: P.args, **kwargs: P.kwargs) -> Option[T]:
